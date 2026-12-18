@@ -1,15 +1,16 @@
 [project]
 name = "hk-regtech-mcp"
-version = "0.1.0"
-description = "HK RegTech MCP Server — compliance-as-infrastructure for Hong Kong financial regulation (HKMA, SFC, PDPO, HKEX)"
+version = "0.2.0"
+description = "HK RegTech MCP Server with an Agent Registry and Trust Broker — governed tool access for AI agents in Hong Kong financial services"
 requires-python = ">=3.12"
 dependencies = [
     # FastAPI
     "fastapi>=0.115.0",
     "uvicorn[standard]>=0.34.0",
     "sse-starlette>=2.2.0",
-    # MCP
-    "mcp[cli]>=1.6.0",
+    # MCP (v2 renamed FastMCP to MCPServer; pinned until the server is migrated)
+    "mcp[cli]>=1.6.0,<2",
+    "pydantic>=2.7.0",
     # LLM & Embeddings
     "openai>=1.60.0",
     # RAG
@@ -49,7 +50,7 @@ dev = [
 ]
 
 [tool.setuptools.packages.find]
-include = ["db*", "mcp_server*", "rag*", "engines*", "ingestion*", "streaming*", "observability*"]
+include = ["db*", "mcp_server*", "rag*", "engines*", "ingestion*", "streaming*", "observability*", "trust_broker*"]
 
 [tool.ruff]
 target-version = "py312"

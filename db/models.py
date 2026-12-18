@@ -164,11 +164,15 @@ class QueryKnowledgeBaseInput(BaseModel):
 
 class ComplianceRule(BaseModel):
     rule_id: str
-    regulator: str = Field(description="HKMA, SFC, PDPO, or HKEX")
+    regulator: str = Field(description="HKMA, SFC, IA, PDPO, or HKEX")
     title: str
     summary: str
     citation: str
     applies_to: list[str]
+    source_url: str | None = Field(default=None, description="Regulator's own publication")
+    status: str = Field(
+        default="in_force", description="in_force, consultation (no obligation), or programme"
+    )
 
 
 class ComplianceCheckResult(BaseModel):
