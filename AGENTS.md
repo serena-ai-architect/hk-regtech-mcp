@@ -1,6 +1,6 @@
 # AGENTS.md — hk-regtech-mcp
 
-> Last updated: 2026-03-24
+> Last updated: 2026-12-18
 > Update this file when the system architecture actually changes.
 
 ## System Overview
@@ -14,10 +14,36 @@ hk-regtech-mcp Server
   │   ├── Sentiment Engine (FinBERT / DeepSeek)
   │   └── Technical Engine (yfinance + pandas-ta)
   └── HK Compliance (3 tools)
-      └── Structured Rules Database (15 rules, 6 cross-border factors)
+      └── Structured Rules Database (19 rules, 6 cross-border factors)
 ```
 
 Also exposes REST API (FastAPI) for non-MCP consumers.
+
+## Trust Broker (governance layer)
+
+```
+agent ──credential + call──▶ TrustBroker (trust_broker/broker.py)
+                                 ├── CredentialIssuer   identity.py     verify signature, expiry
+                                 ├── AgentRegistry      registry.py     load record, lifecycle gates
+                                 ├── PolicyEngine       policy.py       controls TB-01 … TB-09
+                                 ├── ApprovalService    oversight.py    hold / approve / reject
+                                 ├── Monitor            monitoring.py   drift → auto-restrict
+                                 └── AuditLog           audit.py        hash-chained events
+                                          │
+                                          ▼
+                              the 9 MCP tools (via catalogue.py ToolSpec)
+```
+
+- **Governed MCP mode**: `python main.py mcp-governed` — same 9 tools + `resume_approved_action`, every call through the broker, bound to `TRUST_BROKER_AGENT_TOKEN`
+- **Storage**: SQLite (`TRUST_BROKER_DB`), tables `agents`, `agent_history`, `approvals`, `audit_log`
+- **Lifecycle**: PROPOSED → ACTIVE ⇄ RESTRICTED → SUSPENDED → (resume) RESTRICTED; any → RETIRED
+- **Change control**: narrowing applies at once; widening is stored as `pending_intent` until the control owner reassesses and the accountable owner approves
+- **Governance REST API**: `/api/v1/governance/*` (needs `TRUST_BROKER_ADMIN_KEY`; `X-Actor` names the person)
+- **CLI**: `python -m trust_broker {keygen,register,approve-intent,assess,stop-test,activate,token,approvals,decide,kill,export,monitor,verify,demo}`
+- **Scenario suite**: `python -m evals.run` (40 scenarios)
+- **Docs**: `docs/trust-broker.md` (design + production gaps), `docs/hkma-mapping.md`, `docs/scenarios.md`
+
+When adding an MCP tool: add it to `mcp_server/server.py` AND to `_BUNDLED` in `trust_broker/catalogue.py` (writes? external recipients? external content?). `test_catalogue_covers_every_tool_on_the_server` fails otherwise.
 
 ## MCP Tool Inventory (9 tools)
 
@@ -79,7 +105,7 @@ Query → Embed ──→ Vector Search (HNSW, cosine) ─┐
 - **Output**: TechnicalAnalysis (price, indicators[], overall_signal)
 
 ### HK Regulatory Engine (`engines/hk_regulatory.py` + `engines/hk_rules_data.py`)
-- **Rules database**: 15 structured rules across 4 regulators
+- **Rules database**: 19 structured rules across 5 regulators (HKMA, SFC, IA, PDPO, HKEX)
   - HKMA (5): TM-G-1, GenAI Sandbox, Virtual Assets, Open Banking, Stablecoin
   - SFC (3): Virtual Asset Trading Platform, Type 9 Asset Management, AI in licensed activities
   - PDPO (3): Six Data Protection Principles, Cross-border transfer, AI/Big Data guidance
@@ -164,7 +190,7 @@ hk-regtech-mcp/
 │   ├── sentiment.py            # FinBERT + DeepSeek fallback
 │   ├── technical.py            # yfinance + pandas-ta indicators
 │   ├── hk_regulatory.py        # 3 HK compliance tool implementations
-│   └── hk_rules_data.py        # Structured rules database (15 rules)
+│   └── hk_rules_data.py        # Structured rules database (19 rules)
 ├── ingestion/
 │   ├── sec_edgar.py            # SEC EDGAR API client
 │   └── parser.py               # HTML → clean text

@@ -2,14 +2,15 @@
 
 ## Project Identity
 
-**hk-regtech-mcp**: HK RegTech MCP Server — compliance-as-infrastructure for Hong Kong financial regulation. 9 个可组合 MCP 工具（6 金融智能 + 3 HK 合规），任何 MCP 兼容 AI 系统即插即用。
+**hk-regtech-mcp**: Agent 登记册 + Trust Broker，后接 HK RegTech MCP 工具。9 个可组合 MCP 工具（6 金融智能 + 3 HK 合规），全部可经治理层（身份、意图、审批、kill switch、审计）访问。
 
 **定位**：独立 Skill Layer，不绑定特定 orchestrator。上层 [agentic-analyst](../agentic-analyst/) 是参考实现之一。
 
 ## Tech Stack
 
 - **Language**: Python 3.12
-- **Framework**: FastAPI + MCP SDK (mcp[cli] v1.6.0)
+- **Framework**: FastAPI + MCP SDK (mcp[cli] v1, pinned <2)
+- **Governance store**: SQLite (stdlib) for registry, approvals, audit log
 - **Database**: PostgreSQL + pgvector (Supabase)
 - **RAG**: Hybrid retrieval (BM25 + vector + RRF fusion)
 - **Embeddings**: OpenAI text-embedding-3-small (1536-dim)
@@ -19,7 +20,7 @@
 - **Ingestion**: SEC EDGAR API + HTML parser
 - **Observability**: Langfuse (all tool calls traced)
 - **Streaming**: Server-Sent Events (SSE)
-- **Testing**: pytest + pytest-asyncio (20 tests)
+- **Testing**: pytest + pytest-asyncio (127 tests; 121 offline) + 40-scenario suite in `evals/`
 - **Linting**: Ruff (Python 3.12, line-length 100)
 
 ## MCP Tools (9 total)
@@ -36,13 +37,14 @@
 | search_hkex_filings | HK Compliance |
 | assess_cross_border_risk | HK Compliance |
 
-## Current Focus (as of 2026-03-24)
+## Current Focus (as of 2026-12-18)
 
-- HK compliance tools 已实现（structured rules database, 15 rules, 6 cross-border factors）
-- **Next**: AWS 部署 (EC2 + Docker)
-- **Next**: PyPI 发布 (`pip install hk-regtech-mcp`)
-- **Next**: Claude Desktop MCP 配置教程
-- **Future**: HKEX RSS feed 接入（真实数据替代 demo data）
+- **v0.2.0**: Agent 登记册 + Trust Broker 参考实现已完成（`trust_broker/`），对照金管局 2026-11 agentic AI 治理讨论文件；设计见 `docs/trust-broker.md`
+- HK compliance tools：structured rules database, 19 rules（HKMA/SFC/IA/PDPO/HKEX）, 6 cross-border factors
+- **Next**: 核对旧规则引用（无 `source_url` 的条目）
+- **Next**: broker 拆成独立网关进程；审批 / kill switch 的最小 Web 界面
+- **Next**: 迁移 MCP SDK v2；HKEX 真实数据替代 demo data
+- 新增 MCP 工具时必须同时登记到 `trust_broker/catalogue.py`
 
 ## Session Protocol
 

@@ -4,7 +4,14 @@ Hong Kong Regulatory Rules Database
 Compliance-as-infrastructure: regulatory rules encoded as structured data,
 not agent prompts. Any MCP-compatible system can query these rules.
 
-Covers: HKMA, SFC, PDPO, HKEX
+Covers: HKMA, SFC, IA, PDPO, HKEX
+
+Optional fields on a rule:
+  source_url  Link to the regulator's own publication.
+  status      "in_force" (default), "consultation" (a proposal; creates no
+              obligation) or "programme" (an initiative, not a rule).
+Entries without a source_url predate the December 2026 update and have not been
+re-checked against the regulator's current text.
 """
 
 from __future__ import annotations
@@ -26,7 +33,38 @@ HK_REGULATORY_RULES: dict[str, list[dict]] = {
             "summary": "Asia's first financial sector GenAI sandbox. Phase 1: 10 banks, 15 use cases. Phase 2 (2025): 20 banks, 14 tech partners, 27 use cases. Sandbox++ (2026): expanded to securities, insurance, asset management, MPF.",
             "applies_to": ["banks", "securities", "insurance", "asset_management"],
             "citation": "HKMA GenAI Sandbox Programme (Dec 2024 - ongoing)",
+            "status": "programme",
             "relevance": ["genai", "sandbox", "ai_deployment"],
+        },
+        {
+            "rule_id": "HKMA-GENAI-SANDBOX-PP",
+            "title": "GenA.I. Sandbox++",
+            "summary": "Cross-sector successor to the GenA.I. Sandbox, run by the HKMA, SFC, IA and MPFA with Cyberport. Launched March 2026. The first cohort, announced in August 2026, concentrates on agentic AI use cases.",
+            "applies_to": ["banks", "securities", "insurance", "mpf"],
+            "citation": "Joint press releases, 5 March 2026 and 27 August 2026",
+            "source_url": "https://www.hkma.gov.hk/eng/news-and-media/press-releases/2026/03/20260305-3/",
+            "status": "programme",
+            "relevance": ["genai", "sandbox", "agentic", "ai_deployment"],
+        },
+        {
+            "rule_id": "HKMA-ART-2026",
+            "title": "\"ART\" Framework for Responsible A.I. Adoption",
+            "summary": "Framework under Fintech 2030 built on Accountability, Resilience and Trust. It comes with updated supervisory guidance on responsible AI adoption, informed by the second GenA.I. Sandbox cohort, where most use cases involved agentic AI.",
+            "applies_to": ["banks", "virtual_banks"],
+            "citation": "HKMA press release, 15 October 2026",
+            "source_url": "https://www.hkma.gov.hk/eng/news-and-media/press-releases/2026/10/20261015-3/",
+            "status": "in_force",
+            "relevance": ["ai_deployment", "ai_governance", "agentic", "genai", "model_risk"],
+        },
+        {
+            "rule_id": "HKMA-AGENTIC-DP-2026",
+            "title": "Discussion Paper on Agentic A.I. Governance in the Banking Sector (Project SAGE)",
+            "summary": "Proposes a supervisory approach to agentic AI resting on five elements: intent-anchored accountability, lifecycle governance, an agent harness, human oversight, and traceability. Also proposes a registry of material AI agents and controls for agent interactions beyond the institution. This is a discussion paper and creates no obligation. Comments are due by 1 February 2027.",
+            "applies_to": ["banks", "virtual_banks"],
+            "citation": "HKMA, Discussion Paper on Agentic A.I. Governance in the Banking Sector, November 2026",
+            "source_url": "https://www.hkma.gov.hk/media/eng/doc/key-information/press-release/2026/20261102e3a1.pdf",
+            "status": "consultation",
+            "relevance": ["agentic", "ai_governance", "ai_deployment", "agent_registry"],
         },
         {
             "rule_id": "HKMA-VA-01",
@@ -51,6 +89,20 @@ HK_REGULATORY_RULES: dict[str, list[dict]] = {
             "applies_to": ["stablecoin_issuers", "virtual_asset_providers"],
             "citation": "Stablecoins Ordinance (gazetted March 2025)",
             "relevance": ["stablecoin", "crypto", "licensing"],
+        },
+    ],
+
+    # ── IA (Insurance Authority) ────────────────────────────────────
+    "IA": [
+        {
+            "rule_id": "IA-AI-COHORT",
+            "title": "AI Cohort Programme",
+            "summary": "Launched in August 2025 to speed up responsible AI adoption by insurers. Core participants (ten as of June 2026) sign an AI pledge, set up an AI centre of excellence in Hong Kong and build internal AI talent. The IA has said sector-wide AI governance guidance will follow; check the IA site for the current position.",
+            "applies_to": ["insurers"],
+            "citation": "Insurance Authority press releases, 18 August 2025 and 15 June 2026",
+            "source_url": "https://www.ia.org.hk/en/infocenter/press_releases/20260615.html",
+            "status": "programme",
+            "relevance": ["ai_deployment", "ai_governance", "insurance", "genai"],
         },
     ],
 

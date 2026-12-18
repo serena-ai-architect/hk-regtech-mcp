@@ -9,3 +9,6 @@ dist/
 *.pt
 *.bin
 models/
+*.db
+*.db-wal
+*.db-shm
