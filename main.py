@@ -40,7 +40,7 @@ app = FastAPI(
         "HK RegTech MCP Server with an Agent Registry and Trust Broker — "
         "governed tool access for AI agents"
     ),
-    version="0.2.0",
+    version="0.2.1",
     lifespan=lifespan,
 )
 

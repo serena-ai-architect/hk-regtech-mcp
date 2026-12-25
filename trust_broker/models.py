@@ -203,6 +203,7 @@ class OversightAssessment(BaseModel):
     per_action_approval: bool = False
     approver_sees_substance: bool = False
     approver_can_reject: bool = False
+    rejection_is_accepted: bool = False
     actions_pending_until_decided: bool = False
     staged_action_irreversible: bool = False
 
@@ -212,6 +213,7 @@ class OversightAssessment(BaseModel):
             self.per_action_approval
             and self.approver_sees_substance
             and self.approver_can_reject
+            and self.rejection_is_accepted
             and self.actions_pending_until_decided
         )
 

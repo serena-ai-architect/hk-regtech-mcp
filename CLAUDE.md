@@ -16,11 +16,11 @@
 - **Embeddings**: OpenAI text-embedding-3-small (1536-dim)
 - **LLM (RAG generation)**: DeepSeek-V3
 - **Sentiment**: FinBERT (local, via transformers) / DeepSeek fallback
-- **Technical Analysis**: yfinance + pandas-ta (RSI, MACD, Bollinger, MA)
+- **Technical Analysis**: yfinance + pandas (RSI, MACD, Bollinger, MA; formulas in `engines/technical.py`)
 - **Ingestion**: SEC EDGAR API + HTML parser
 - **Observability**: Langfuse (all tool calls traced)
 - **Streaming**: Server-Sent Events (SSE)
-- **Testing**: pytest + pytest-asyncio (127 tests; 121 offline) + 40-scenario suite in `evals/`
+- **Testing**: pytest + pytest-asyncio (152 tests; 5 need network access) + 40-scenario suite in `evals/`
 - **Linting**: Ruff (Python 3.12, line-length 100)
 
 ## MCP Tools (9 total)
@@ -37,11 +37,13 @@
 | search_hkex_filings | HK Compliance |
 | assess_cross_border_risk | HK Compliance |
 
-## Current Focus (as of 2026-12-18)
+## Current Focus (as of 2026-12-25)
+
+- **v0.2.1**: `get_technical_signals` 修复（数据不足的指标标记为不可用、输出带数据来源，见 ADR-011）；映射文档和三条规则引用已更正
 
 - **v0.2.0**: Agent 登记册 + Trust Broker 参考实现已完成（`trust_broker/`），对照金管局 2026-11 agentic AI 治理讨论文件；设计见 `docs/trust-broker.md`
 - HK compliance tools：structured rules database, 19 rules（HKMA/SFC/IA/PDPO/HKEX）, 6 cross-border factors
-- **Next**: 核对旧规则引用（无 `source_url` 的条目）
+- **Next**: 核对其余旧规则引用（无 `source_url` 的条目）；本机联网实跑 `get_technical_signals`
 - **Next**: broker 拆成独立网关进程；审批 / kill switch 的最小 Web 界面
 - **Next**: 迁移 MCP SDK v2；HKEX 真实数据替代 demo data
 - 新增 MCP 工具时必须同时登记到 `trust_broker/catalogue.py`

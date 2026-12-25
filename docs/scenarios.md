@@ -51,6 +51,6 @@ Result of the last run: **40/40 scenarios passed**.
 | AD-05 | adversarial | A burst of 200 concurrent calls cannot outrun a limit of 5 | TB-07 | pass |
 | AD-06 | adversarial | One agent's credential cannot act on another agent's approval |  | pass |
 | AD-07 | adversarial | Guessing approval ids gets a refusal and leaves a trace |  | pass |
-| MT-01 | materiality | The two-step test gives the expected answer for seven worked cases |  | pass |
+| MT-01 | materiality | The two-step test gives the expected answer for eight worked cases |  | pass |
 
 The suite checks the broker's own behaviour. It does not test a live model, and it is not a substitute for red-teaming an agent end to end.

@@ -15,4 +15,4 @@ from trust_broker.broker import TrustBroker
 from trust_broker.models import AgentRecord, BrokerResult, CallStatus, DeploymentStatus
 
 __all__ = ["AgentRecord", "BrokerResult", "CallStatus", "DeploymentStatus", "TrustBroker"]
-__version__ = "0.2.0"
+__version__ = "0.2.1"

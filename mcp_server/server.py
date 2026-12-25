@@ -96,9 +96,13 @@ async def get_technical_signals(
 ) -> str:
     """Get technical analysis signals: RSI, MACD, Bollinger Bands, Moving Averages.
 
+    The result states the data source, price basis and the bars used. An indicator
+    without enough bars is marked unavailable and left out of the overall signal.
+    Not investment advice.
+
     Args:
-        ticker: Stock ticker symbol
-        period: Time period: 1mo, 3mo, 6mo, 1y, 2y
+        ticker: Yahoo Finance symbol, e.g. AAPL or 0700.HK
+        period: Time period: 1mo, 3mo, 6mo, 1y, 2y. SMA200 needs 1y or 2y.
     """
     from engines.technical import get_technical_signals as _get_signals
 

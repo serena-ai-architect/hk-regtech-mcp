@@ -12,7 +12,7 @@ hk-regtech-mcp Server
   ├── Financial Intelligence (6 tools)
   │   ├── RAG Pipeline (BM25 + pgvector + RRF)
   │   ├── Sentiment Engine (FinBERT / DeepSeek)
-  │   └── Technical Engine (yfinance + pandas-ta)
+  │   └── Technical Engine (yfinance + pandas)
   └── HK Compliance (3 tools)
       └── Structured Rules Database (19 rules, 6 cross-border factors)
 ```
@@ -101,8 +101,11 @@ Query → Embed ──→ Vector Search (HNSW, cosine) ─┐
 ### Technical Engine (`engines/technical.py`)
 - **Data**: yfinance (1mo/3mo/6mo/1y/2y candles)
 - **Indicators**: RSI(14), MACD(12,26,9), Bollinger Bands(20,2), SMA(50), SMA(200)
-- **Signal logic**: Per-indicator thresholds → STRONG_BUY/BUY/NEUTRAL/SELL/STRONG_SELL → weighted majority vote
-- **Output**: TechnicalAnalysis (price, indicators[], overall_signal)
+- **Formulas**: in `engines/technical.py` (pandas only): Wilder RSI, recursive EMAs for MACD, population standard deviation for Bollinger
+- **Signal logic**: Per-indicator thresholds → STRONG_BUY/BUY/NEUTRAL/SELL/STRONG_SELL → average of the indicators that could be calculated. MACD is judged as a percentage of price (ADR-011)
+- **Not enough bars**: the indicator is marked `available=false` and left out of the overall signal; SMA200 needs `1y` or `2y`
+- **Output**: TechnicalAnalysis (price, indicators[], overall_signal, data_source, price_basis, currency, bars, first_bar, last_bar, notes[], disclaimer)
+- **Offline calculation**: `compute_technical_analysis(close, ticker, period)` takes bars from any source
 
 ### HK Regulatory Engine (`engines/hk_regulatory.py` + `engines/hk_rules_data.py`)
 - **Rules database**: 19 structured rules across 5 regulators (HKMA, SFC, IA, PDPO, HKEX)
@@ -188,7 +191,7 @@ hk-regtech-mcp/
 │   └── generator.py            # DeepSeek RAG with citations
 ├── engines/
 │   ├── sentiment.py            # FinBERT + DeepSeek fallback
-│   ├── technical.py            # yfinance + pandas-ta indicators
+│   ├── technical.py            # yfinance + pandas indicators
 │   ├── hk_regulatory.py        # 3 HK compliance tool implementations
 │   └── hk_rules_data.py        # Structured rules database (19 rules)
 ├── ingestion/

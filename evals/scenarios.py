@@ -794,27 +794,29 @@ async def approval_id_probing(lab: Lab) -> None:
 
 
 @scenario(
-    "MT-01", "materiality", "The two-step test gives the expected answer for seven worked cases"
+    "MT-01", "materiality", "The two-step test gives the expected answer for eight worked cases"
 )
 async def materiality_examples(lab: Lab) -> None:
     genuine = OversightAssessment(
         per_action_approval=True,
         approver_sees_substance=True,
         approver_can_reject=True,
+        rejection_is_accepted=True,
         actions_pending_until_decided=True,
     )
     cases = [
-        # A research assistant with no reach
+        # The first four cases follow the examples in Exhibit 2 of the discussion paper.
+        # Exhibit 2: internal research and drafting, with no reach
         (ReachAssessment(), OversightAssessment(), False),
-        # Closes monitoring alerts with no per-action approval
+        # Exhibit 2: closes false-positive financial-crime alerts with no per-action approval
         (ReachAssessment(operations=True, significant=True), OversightAssessment(), True),
-        # Releases wholesale payments behind genuine approval; release is irreversible
+        # Exhibit 2: releases wholesale payments behind genuine approval; release is irreversible
         (
             ReachAssessment(positions=True, significant=True),
             genuine.model_copy(update={"staged_action_irreversible": True}),
             True,
         ),
-        # A read-only monitor that is the only fraud monitor: it can fail silently
+        # Exhibit 2: read-only fraud monitoring that is the sole control; it can fail silently
         (ReachAssessment(operations=True, significant=True), OversightAssessment(), True),
         # Reversible action behind genuine per-action approval
         (ReachAssessment(positions=True, significant=True), genuine, False),
@@ -822,6 +824,12 @@ async def materiality_examples(lab: Lab) -> None:
         (
             ReachAssessment(positions=True, significant=True),
             genuine.model_copy(update={"approver_sees_substance": False}),
+            True,
+        ),
+        # Approval exists on paper but a rejection can be overridden
+        (
+            ReachAssessment(positions=True, significant=True),
+            genuine.model_copy(update={"rejection_is_accepted": False}),
             True,
         ),
         # An orchestrator with no direct reach inherits it from the agents it directs

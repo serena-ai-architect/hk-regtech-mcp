@@ -61,6 +61,7 @@ def assess_materiality(
                 ("per-action approval", oversight.per_action_approval),
                 ("approver sees the substance", oversight.approver_sees_substance),
                 ("approver can reject", oversight.approver_can_reject),
+                ("a rejection is accepted", oversight.rejection_is_accepted),
                 ("action stays pending until decided", oversight.actions_pending_until_decided),
             )
             if not ok
