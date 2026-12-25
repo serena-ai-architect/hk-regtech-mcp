@@ -37,7 +37,6 @@
 
 **Next TODO**:
 - [ ] 本机联网实跑：`python -c "import asyncio; from engines.technical import get_technical_signals as f; print(asyncio.run(f('0700.HK','6mo')).model_dump_json(indent=2))"`，确认取数、`currency` 字段和日线数量
-- [ ] 合并 PR #1 到 `main`
 - [ ] 其余旧规则引用仍未核对。疑点：TM-G-1 的 "(Rev. 2024)"、HKMA-VA-01 的通函名称与年份、HKEX ESG 指引的现行名称、Open API 的 "(2018-2025)"
 - [ ] `search_hkex_filings` 仍是演示数据，接入真实数据源或在工具描述里说明
 - [ ] 映射文档 "Not covered" 新增的五项：先做 Exhibit 3 结构的 `export_notification()`
