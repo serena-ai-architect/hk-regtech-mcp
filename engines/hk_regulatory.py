@@ -57,6 +57,8 @@ async def check_hk_compliance(
                         summary=rule["summary"],
                         citation=rule["citation"],
                         applies_to=rule["applies_to"],
+                        source_url=rule.get("source_url"),
+                        status=rule.get("status", "in_force"),
                     )
                 )
 

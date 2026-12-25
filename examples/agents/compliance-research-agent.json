@@ -1,0 +1,140 @@
+{
+  "agent_id": "compliance-research-agent",
+  "name": "Compliance Research Agent",
+  "purpose": "Answer analysts' questions about Hong Kong regulatory requirements for a company or activity.",
+  "intended_use": "Internal research support for the compliance advisory team. Outputs are read by a human analyst before any use. The agent takes no action on customer accounts or regulatory filings.",
+  "owners": {
+    "accountable_owner": "head.of.compliance.advisory",
+    "business_owner": "head.of.compliance.advisory",
+    "technical_owner": "ai.platform.lead",
+    "control_owner": "technology.risk.manager"
+  },
+  "authorised_users": [
+    "analyst.chan",
+    "analyst.wong"
+  ],
+  "intent": {
+    "objective": "Retrieve applicable HKMA, SFC, PDPO and HKEX requirements and cross-border risk factors for a named company or activity.",
+    "authorised_tasks": [
+      "Look up regulatory requirements in the local rules data",
+      "Search HKEX filings for a listed company",
+      "Assess Hong Kong and Mainland cross-border risk factors, with approval"
+    ],
+    "tool_grants": [
+      {
+        "tool": "check_hk_compliance",
+        "max_calls_per_minute": 3,
+        "max_calls_per_day": 200,
+        "constraints": {
+          "jurisdiction": {
+            "allowed_values": [
+              "HK"
+            ]
+          },
+          "activity_type": {
+            "max_length": 64,
+            "required": true
+          }
+        }
+      },
+      {
+        "tool": "search_hkex_filings",
+        "max_calls_per_minute": 10,
+        "constraints": {
+          "period": {
+            "allowed_values": [
+              "6mo",
+              "1y",
+              "2y"
+            ]
+          }
+        }
+      },
+      {
+        "tool": "assess_cross_border_risk",
+        "requires_approval": true,
+        "max_calls_per_day": 20,
+        "constraints": {
+          "source_jurisdiction": {
+            "allowed_values": [
+              "HK",
+              "CN"
+            ]
+          },
+          "target_jurisdiction": {
+            "allowed_values": [
+              "HK",
+              "CN"
+            ]
+          }
+        }
+      }
+    ],
+    "data_classes_accessed": [
+      "regulatory_rules",
+      "public_filings"
+    ],
+    "external_data_egress": [],
+    "prohibited_activities": [
+      "Giving a compliance sign-off or legal opinion",
+      "Sending any data outside the institution",
+      "Ingesting documents into the knowledge base"
+    ],
+    "escalation_triggers": [
+      "A question about a specific customer",
+      "A request to assess jurisdictions other than Hong Kong and Mainland China"
+    ],
+    "review_triggers": [
+      "A new tool is requested",
+      "The rules data is replaced by a live regulatory feed",
+      "Any intent-drift alert"
+    ],
+    "oversight_mode": "human_on_the_loop",
+    "approvers": [
+      "head.of.compliance.advisory",
+      "senior.compliance.officer"
+    ]
+  },
+  "capabilities": [
+    "regulatory lookup",
+    "filing search",
+    "cross-border risk assessment"
+  ],
+  "infrastructure": {
+    "model": "Any MCP-compatible LLM agent",
+    "hosting": "MCP stdio server behind the Trust Broker",
+    "dependencies": [
+      "hk-regtech-mcp rules data",
+      "Trust Broker SQLite store"
+    ],
+    "shared_components": [
+      "Trust Broker"
+    ]
+  },
+  "stop_mechanism": {
+    "description": "Trust Broker kill switch: suspend the agent, revoke credentials, cancel open approvals.",
+    "safe_state": "Suspended. No tool calls accepted. Audit log preserved.",
+    "last_tested": null
+  },
+  "fallback": "Analysts look up requirements manually in the regulators' published sources.",
+  "log_location": "Trust Broker audit_log table (hash-chained)",
+  "retirement": {
+    "credentials": "Revoked by the broker at retirement",
+    "memory_and_state": "The agent keeps no memory between sessions",
+    "logs": "Audit log retained under the records retention policy",
+    "data": "No agent-owned data store"
+  },
+  "materiality": {
+    "reach": {
+      "positions": false,
+      "obligations": false,
+      "operations": false,
+      "significant": false,
+      "material_external_sharing_of_sensitive_data": false
+    },
+    "oversight": {
+      "per_action_approval": false,
+      "rejection_is_accepted": false
+    }
+  }
+}

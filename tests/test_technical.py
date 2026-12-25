@@ -1,4 +1,4 @@
-"""Tests for the technical analysis engine — uses live yfinance data."""
+"""Tests for the technical analysis engine against live Yahoo Finance data. Need network access."""
 
 import pytest
 

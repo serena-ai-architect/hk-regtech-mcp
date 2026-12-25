@@ -5,6 +5,126 @@
 
 ---
 
+### ADR-011: Technical signals report what could not be calculated, and MACD is measured against price
+
+**Date**: 2026-12
+**Status**: Accepted
+
+**Context**
+`get_technical_signals` 在默认的六个月窗口（约 125 根日线）上算不出 200 日均线。原代码在这种情况下把 SMA50 的值当作 SMA200 输出，并附上 "death cross" 的结论。另外两处问题：RSI 和 MACD 的判断先检查弱阈值，"strong" 分支永远走不到；MACD 用绝对差值 0.5 / 1.5 作阈值，对 550 港元的股票和 20 美元的股票含义完全不同。输出里也没有数据来源、所用日线范围和复权方式，无法和另一家数据源逐项比对。
+
+**Decision**
+1. 数据不够就明说：指标标记为 `available=false`，描述里写明需要多少根日线、实际有多少，不参与总体信号的计票，也不做估算。
+2. 先检查强阈值，再检查弱阈值。
+3. MACD 柱值按最新收盘价的百分比判断：超过 0.25% 为 buy / sell，超过 0.75% 为 strong。这两个数是把原来的 0.5 / 1.5 按 200 元左右的股价换算得来的。
+4. 计算（`compute_technical_analysis`）和取数分开，输出带上数据来源、价格口径、日线数量、首末日期、币种和免责声明。
+5. 四个指标直接用 pandas 计算，去掉 `pandas-ta` 依赖。公式写在 `engines/technical.py` 里：RSI 用 Wilder 平滑；MACD 的 EMA 从第一根日线起递推；布林带用总体标准差（ddof=0）。
+
+**Alternatives Considered**
+- 数据不够时自动拉更长的窗口: 用户不用操心 → Rejected：调用方要的是六个月，悄悄换窗口会让结果和别的数据源对不上
+- 保留 MACD 绝对阈值，只调整判断顺序: 改动最小 → Rejected：高价股几乎永远是 strong，低价股几乎永远是 neutral
+- 去掉 buy / sell 标签，只给数值: 最稳妥 → Rejected：会破坏现有输出结构；改为在输出里加免责声明
+- 继续用 `pandas-ta`: 少写几十行 → Rejected：它的默认值随版本变化（0.3 的布林带用总体标准差，0.4 改成样本标准差，参数名也改了），0.3.14b 在 numpy 2 上无法导入。同一段代码在不同安装上会给出不同数字
+
+**Consequences**
+- 六个月窗口的总体信号由 RSI、MACD、布林带三项决定，输出的 `notes` 会说明均线未参与
+- 计算部分可以离线测试，也可以喂入其他来源的日线做对比
+- 和其他数据源对比时，差异的来源可以逐项说明：EMA 起算方式、标准差口径、复权方式，以及部分平台把 MACD 柱显示为 2×(DIF−DEA)
+- 阈值仍是演示用的经验值，没有做过回测；输出带 "Not investment advice"
+
+---
+
+### ADR-010: Pin MCP SDK to v1 (`mcp<2`)
+
+**Date**: 2026-12
+**Status**: Accepted
+
+**Context**
+`pyproject.toml` 原来写的是 `mcp[cli]>=1.6.0`，没有上限。MCP Python SDK 2.x 把 `FastMCP` 改名为 `MCPServer` 并改了其他 API，全新安装会装到 2.x，`from mcp.server.fastmcp import FastMCP` 直接报错，服务起不来。
+
+**Decision**
+固定为 `mcp[cli]>=1.6.0,<2`。迁移到 v2 单独做。
+
+**Alternatives Considered**
+- 这次一起迁移到 v2: 一步到位 → Rejected：与 Trust Broker 无关，混在一起难以评审；v2 API 还需要对着迁移指南逐项核对
+
+**Consequences**
+- 全新 clone 可以正常安装运行
+- TODO：按官方迁移指南升级到 `MCPServer`
+
+---
+
+### ADR-009: Widening changes are held as a pending intent
+
+**Date**: 2026-12
+**Status**: Accepted
+
+**Context**
+intent 变更有两种：收窄权限和放宽权限。第一版设计是"放宽后 agent 降为 RESTRICTED，每次调用都要人工审批"。写场景测试时发现漏洞：审批人名单本身就在 intent 里，技术负责人可以把自己加成审批人，再批准自己加的新工具。
+
+**Decision**
+放宽权限的变更存为 `pending_intent`，不改变 agent 当前能做的任何事。已批准的 intent 继续生效，直到 (1) 控制负责人重新做重要性评估，(2) 问责负责人批准。收窄权限的变更立即生效，不需要重新审批。新增审批人也算放宽。
+
+**Alternatives Considered**
+- 放宽后降为 RESTRICTED: 简单 → Rejected：上面的自我授权漏洞
+- 所有变更都要重新审批: 最严 → Rejected：收窄权限是降低风险的操作，不应该有摩擦，否则没人愿意收窄
+
+**Consequences**
+- `AgentRecord` 多四个 pending 字段
+- 场景 LC-03、LC-03b、LC-04 覆盖
+- 对应讨论文件中"防止 agent 扩大自身权限的变更控制"和"重大变更后重新评估重要性"
+
+---
+
+### ADR-008: Deterministic harness, no LLM in the decision path
+
+**Date**: 2026-12
+**Status**: Accepted
+
+**Context**
+工具调用是否放行，可以用规则判断，也可以让一个 LLM "guardrail" 判断。
+
+**Decision**
+九个控制（TB-01 … TB-09）全部是确定性代码，按固定顺序执行。每个决定都记录是哪个控制给出的。
+
+**Alternatives Considered**
+- LLM guardrail 判断调用是否符合意图: 能处理模糊情况 → Rejected：同一调用可能得到不同结果，无法向审计解释，而且 guardrail 本身可被 prompt injection 攻击
+- OPA / Cedar 等策略引擎: 成熟 → Rejected（暂时）：多一个外部依赖和一门策略语言；参考实现里九个控制用 Python 写更容易读。生产环境值得换
+
+**Consequences**
+- 同样的调用 + 同样的登记记录 = 同样的结果，可测试
+- 处理不了"这个参数的语义是否符合业务意图"这类判断，这类情况走人工审批（TB-09）
+- 外部内容只打来源标签，不做内容过滤
+
+---
+
+### ADR-007: Trust Broker as an in-process layer on SQLite with HMAC credentials
+
+**Date**: 2026-12
+**Status**: Accepted
+
+**Context**
+要把 demo 级的 MCP server 升级成能展示 agent 治理的参考实现：登记册、harness、人工审批、kill switch、审计日志。目标是别人 clone 下来两分钟内能跑通，不需要任何外部服务。
+
+**Decision**
+- 新增 `trust_broker/` 包，与 MCP 工具同进程。`mcp_server/governed.py` 把原有九个工具包一层，全部经过 broker
+- 存储用标准库 `sqlite3`，所有写操作走一个串行事务
+- agent 凭证用 HMAC-SHA256 签名的 token，绑定 agent、委托人、凭证 epoch；吊销靠 epoch 自增
+- 审计日志做哈希链
+- 人的身份是 stub：CLI 传 `--actor`，REST 用一个共享 admin key + `X-Actor`
+
+**Alternatives Considered**
+- 独立网关进程（MCP proxy）: 更接近生产架构 → Rejected（暂时）：部署复杂度上去了，demo 跑不起来的概率也上去了。`docs/trust-broker.md` 明确写了这是与生产的差距
+- PostgreSQL 存储: 与现有 RAG 共用 → Rejected：Trust Broker 和三个合规工具本来不需要数据库服务，不想为了治理层引入这个依赖
+- JWT + 非对称密钥: 更标准 → Rejected（暂时）：多一个依赖；claims 结构保持兼容，以后可以换
+
+**Consequences**
+- `python -m trust_broker demo` 零依赖离线运行
+- 单节点；kill switch 拦得住新调用，拦不住已经交给工具的调用
+- 所有与生产的差距集中列在 `docs/trust-broker.md` 的 "What this is not"
+
+---
+
 ### ADR-006: Optional ML dependencies via [ml] extra
 
 **Date**: 2026-03

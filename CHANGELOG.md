@@ -6,6 +6,82 @@
 
 ---
 
+### 2026-12-25 Session via Claude
+
+**Summary**: v0.2.1：修复 `get_technical_signals`，更正金管局讨论文件的映射和三条规则引用
+
+**Changes**:
+- `engines/technical.py` 重写：
+  - 六个月窗口算不出 200 日均线时，原代码把 SMA50 当作 SMA200 输出并写 "death cross"。现在标记为 `available=false`，写明需要多少根日线，不参与总体信号
+  - RSI、MACD 的 strong 分支原来永远走不到（先判断了弱阈值），已调整顺序
+  - MACD 阈值由绝对差值改为占最新收盘价的百分比（0.25% / 0.75%）
+  - 四个指标改为直接用 pandas 计算，去掉 `pandas-ta` 依赖 (`pyproject.toml`)
+  - 计算与取数分开：`compute_technical_analysis(close, ticker, period)` 可离线调用，也可喂入其他数据源的日线
+- `db/models.py`：`TechnicalIndicator.available`；`TechnicalAnalysis` 新增 `data_source`、`price_basis`、`currency`、`bars`、`first_bar`、`last_bar`、`notes`、`disclaimer`
+- 新增 `tests/test_technical_compute.py`：25 个离线测试
+- `trust_broker/models.py`、`trust_broker/materiality.py`：`OversightAssessment` 新增 `rejection_is_accepted`，对应讨论文件 8.1 节"拒绝被接受"这一条件；MT-01 增加第八个用例，并标明前四个用例出自 Exhibit 2 (`evals/scenarios.py`, `examples/agents/compliance-research-agent.json`, `docs/scenarios.md`)
+- `docs/hkma-mapping.md`：
+  - 讨论文件建基于 ART 框架，不属于 Project SAGE（两者同日发布，是两件事）
+  - 记录字段清单的章节号由 8.2 改为 7.3；新增一行说明 8.2 / Exhibit 3 的通知内容
+  - 7A、8A 两个问题的转述按原文收紧
+  - "Not covered" 新增五项：Exhibit 3 结构的导出、问责人年度声明、停止机制测试证据、五类事件、工具目录版本
+- `engines/hk_rules_data.py`：讨论文件标题去掉 "(Project SAGE)"；核对并更正三条引用，补 `source_url`
+  - 《稳定币条例》(Cap. 656)：2025-05-30 刊宪，2025-08-01 生效（原写"2025 年 3 月刊宪"）
+  - 证监会通函：《Use of generative AI language models》，2024-11-12（原写 2025 年，标题和摘要也不准确）
+  - 私隐专员公署：*Guidance on the Ethical Development and Use of Artificial Intelligence*（2021 年 8 月）和 *Artificial Intelligence: Model Personal Data Protection Framework*（2024 年 6 月）是两份文件（原来合成一条并写作 2024 年）
+- 版本号 0.2.1 (`pyproject.toml`, `main.py`, `trust_broker/__init__.py`)；`AGENTS.md`、`CLAUDE.md` 同步
+
+**Why**: 腾讯 WorkBuddy 的来信点名要用 0700.HK 六个月日线对比 `get_technical_signals`，而这正是原代码出错的窗口。映射文档和规则引用是面试官和风险条线读者会核对的部分
+
+**Test status**: 152 个测试中 147 个通过，40/40 场景通过。5 个失败的测试需要访问 Yahoo Finance / SEC EDGAR，本次环境访问不了。**`get_technical_signals` 的联网取数路径这次没有实跑**，只验证了离线计算
+
+**Next TODO**:
+- [ ] 本机联网实跑：`python -c "import asyncio; from engines.technical import get_technical_signals as f; print(asyncio.run(f('0700.HK','6mo')).model_dump_json(indent=2))"`，确认取数、`currency` 字段和日线数量
+- [ ] 其余旧规则引用仍未核对。疑点：TM-G-1 的 "(Rev. 2024)"、HKMA-VA-01 的通函名称与年份、HKEX ESG 指引的现行名称、Open API 的 "(2018-2025)"
+- [ ] `search_hkex_filings` 仍是演示数据，接入真实数据源或在工具描述里说明
+- [ ] 映射文档 "Not covered" 新增的五项：先做 Exhibit 3 结构的 `export_notification()`
+- [ ] 迁移到 MCP SDK v2 (`MCPServer`)
+- [ ] 把 broker 拆成独立网关进程（MCP proxy），工具只能通过它访问
+- [ ] 审批与 kill switch 的最小 Web 界面
+- [ ] README 里两个相关项目链接仍指向旧账号名，确认是否需要更新
+- [ ] 15 分钟英文演示录屏
+
+**Decisions Made**: ADR-011
+
+---
+
+### 2026-12-18 Session via Claude
+
+**Summary**: 升级为 Agent 登记册 + Trust Broker 参考实现（v0.2.0），对照金管局 2026 年 11 月 agentic AI 治理讨论文件
+
+**Changes**:
+- 新增 `trust_broker/` 包：登记册与生命周期关卡 (`registry.py`)、两步重要性测试 (`materiality.py`)、agent 凭证 (`identity.py`)、工具目录 (`catalogue.py`)、九个确定性控制 TB-01…TB-09 (`policy.py`)、逐笔人工审批 (`oversight.py`)、监控与意图偏离检测 (`monitoring.py`)、哈希链审计日志 (`audit.py`)、broker 与 kill switch (`broker.py`)、治理 REST API (`api.py`)、CLI (`__main__.py`)、离线演示 (`demo.py`)
+- 新增受治理的 MCP server：原有九个工具全部经过 broker (`mcp_server/governed.py`)，`python main.py mcp-governed`
+- 新增场景测试集 40 个场景 (`evals/`)，以及 `tests/test_scenarios.py`、`tests/test_trust_broker.py`、`tests/test_governance_api.py`
+- 新增示例 agent 登记记录 (`examples/agents/compliance-research-agent.json`)
+- 新增文档：设计说明 (`docs/trust-broker.md`)、与金管局讨论文件的对照 (`docs/hkma-mapping.md`)、场景结果 (`docs/scenarios.md`)
+- 规则库新增 4 条并加入 IA：ART Framework、agentic AI 讨论文件、GenA.I. Sandbox++、IA AI Cohort Programme；规则新增可选字段 `source_url`、`status` (`engines/hk_rules_data.py`, `engines/hk_regulatory.py`, `db/models.py`)
+- 修复：MCP SDK 固定为 v1 (`pyproject.toml`)，否则全新安装会装到 2.x 而无法启动
+- 修复：没有 PostgreSQL 时 FastAPI 也能启动，合规工具和治理 API 不依赖它 (`main.py`)
+- 清理旧名称 fin-intel-mcp (`main.py`, `config.py`)；README 重写，新增 `README_CN.md`
+
+**Why**: 原版本是面试 demo 级别。金管局 10–11 月连续发布 ART Framework 和 agentic AI 治理讨论文件后，"agent 登记册 + harness + 人工监督 + 可追溯"成了银行正在读的词汇，这个仓库要能逐条对上
+
+**Test status**: 离线测试 121 个通过；另有 6 个旧测试需要访问 Yahoo Finance / SEC EDGAR
+
+**Next TODO**:
+- [ ] 逐条核对 `hk_rules_data.py` 中 2026-12 之前的旧规则引用（没有 `source_url` 的条目）。面向风险条线的读者会查这些引用
+- [ ] `search_hkex_filings` 仍是演示数据，接入真实数据源或在工具描述里说明
+- [ ] 迁移到 MCP SDK v2 (`MCPServer`)
+- [ ] 把 broker 拆成独立网关进程（MCP proxy），工具只能通过它访问
+- [ ] 审批与 kill switch 的最小 Web 界面
+- [ ] README 里两个相关项目链接仍指向旧账号名，确认是否需要更新
+- [ ] 15 分钟英文演示录屏
+
+**Decisions Made**: ADR-007, ADR-008, ADR-009, ADR-010
+
+---
+
 ### 2026-03-20 Session via Claude Code
 
 **Summary**: 项目重命名 fin-intel-mcp → hk-regtech-mcp，突出 HK 合规定位

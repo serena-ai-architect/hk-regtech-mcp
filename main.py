@@ -1,7 +1,8 @@
-"""fin-intel-mcp — FastAPI app + MCP Server entry point.
+"""hk-regtech-mcp — FastAPI app + MCP Server entry point.
 
-Run with: uvicorn main:app --reload
-MCP mode: python main.py mcp
+Run with:          uvicorn main:app --reload
+MCP mode:          python main.py mcp
+Governed MCP mode: python main.py mcp-governed   (every call goes through the Trust Broker)
 """
 
 import sys
@@ -19,17 +20,27 @@ async def lifespan(app: FastAPI):
     from db.vector_store import init_schema
     from observability.langfuse_setup import get_langfuse
 
-    await init_schema()
+    try:
+        await init_schema()
+        print(f"✓ {settings.app_name} started — pgvector schema ready")
+    except Exception as exc:  # noqa: BLE001
+        # The compliance tools and the governance API do not need PostgreSQL.
+        print(
+            f"! {settings.app_name} started without pgvector ({type(exc).__name__}); "
+            "RAG tools unavailable"
+        )
     get_langfuse()  # Warm up Langfuse client
-    print(f"✓ {settings.app_name} started — pgvector schema ready")
     yield
     print(f"✓ {settings.app_name} shutting down")
 
 
 app = FastAPI(
-    title="fin-intel-mcp",
-    description="Financial Intelligence MCP Server — RAG over SEC filings, sentiment analysis, and technical indicators",
-    version="0.1.0",
+    title="hk-regtech-mcp",
+    description=(
+        "HK RegTech MCP Server with an Agent Registry and Trust Broker — "
+        "governed tool access for AI agents"
+    ),
+    version="0.2.1",
     lifespan=lifespan,
 )
 
@@ -39,6 +50,13 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+# ── Governance API (Agent Registry, approvals, kill switch, audit) ────────────
+
+from trust_broker.api import router as governance_router  # noqa: E402
+
+app.include_router(governance_router)
 
 
 # ── REST API Routes ────────────────────────────────────────────────────────────
@@ -109,6 +127,20 @@ if __name__ == "__main__":
         from mcp_server.server import mcp_server
 
         mcp_server.run()
+    elif len(sys.argv) > 1 and sys.argv[1] == "mcp-governed":
+        # Run as MCP Server with every tool call routed through the Trust Broker
+        from mcp_server.governed import build_governed_server
+        from trust_broker.runtime import NotConfiguredError, get_broker
+
+        if not settings.trust_broker_agent_token:
+            sys.exit(
+                "TRUST_BROKER_AGENT_TOKEN is not set. Issue one with: python -m trust_broker token"
+            )
+        try:
+            broker = get_broker()
+        except NotConfiguredError as exc:
+            sys.exit(str(exc))
+        build_governed_server(broker, settings.trust_broker_agent_token).run()
     else:
         import uvicorn
 

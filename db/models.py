@@ -1,6 +1,6 @@
-"""Pydantic models for fin-intel-mcp — the Python equivalent of Zod schemas."""
+"""Pydantic models for hk-regtech-mcp — the Python equivalent of Zod schemas."""
 
-from datetime import datetime
+from datetime import date, datetime
 from enum import Enum
 
 from pydantic import BaseModel, Field
@@ -109,6 +109,11 @@ class TechnicalIndicator(BaseModel):
     value: float | None
     signal: SignalStrength
     description: str
+    available: bool = Field(
+        default=True,
+        description="False when there were too few bars to calculate it. "
+        "Such an indicator is left out of the overall signal.",
+    )
 
 
 class TechnicalAnalysis(BaseModel):
@@ -119,6 +124,20 @@ class TechnicalAnalysis(BaseModel):
     indicators: list[TechnicalIndicator]
     overall_signal: SignalStrength
     analyzed_at: datetime
+    # Provenance: enough to reproduce the figures or compare them with another source.
+    data_source: str | None = None
+    price_basis: str | None = Field(
+        default=None, description="Which price was used and how it was adjusted"
+    )
+    currency: str | None = None
+    bars: int | None = Field(default=None, description="Number of daily bars used")
+    first_bar: date | None = None
+    last_bar: date | None = None
+    notes: list[str] = Field(
+        default_factory=list,
+        description="Anything a reader needs to know before relying on the figures",
+    )
+    disclaimer: str | None = None
 
 
 # ── MCP Tool Input Models ──────────────────────────────────────────────────────
@@ -164,11 +183,15 @@ class QueryKnowledgeBaseInput(BaseModel):
 
 class ComplianceRule(BaseModel):
     rule_id: str
-    regulator: str = Field(description="HKMA, SFC, PDPO, or HKEX")
+    regulator: str = Field(description="HKMA, SFC, IA, PDPO, or HKEX")
     title: str
     summary: str
     citation: str
     applies_to: list[str]
+    source_url: str | None = Field(default=None, description="Regulator's own publication")
+    status: str = Field(
+        default="in_force", description="in_force, consultation (no obligation), or programme"
+    )
 
 
 class ComplianceCheckResult(BaseModel):
