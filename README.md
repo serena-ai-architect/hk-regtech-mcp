@@ -195,3 +195,7 @@ Python 3.12, FastAPI, the MCP Python SDK (v1), Pydantic, SQLite for the Trust Br
 1. **[AdWing](https://github.com/serenahappyhacking/AdWing.ai)**: ad copy generation (TypeScript, LangGraph.js)
 2. **[Agentic Analyst](https://github.com/serenahappyhacking/agentic-analyst)**: multi-agent investment analysis (TypeScript, LangGraph.js), the first consumer of these tools
 3. **hk-regtech-mcp**: governed tool layer (Python, FastAPI, MCP). This repository.
+
+## License
+
+Apache License 2.0. See [LICENSE](LICENSE).

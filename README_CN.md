@@ -166,3 +166,7 @@ Python 3.12、FastAPI、MCP Python SDK（v1）、Pydantic；Trust Broker 使用 
 1. **[AdWing](https://github.com/serenahappyhacking/AdWing.ai)**：广告文案生成（TypeScript、LangGraph.js）
 2. **[Agentic Analyst](https://github.com/serenahappyhacking/agentic-analyst)**：多 agent 投资分析（TypeScript、LangGraph.js），这些工具的第一个使用方
 3. **hk-regtech-mcp**：受治理的工具层（Python、FastAPI、MCP），即本仓库
+
+## 许可证
+
+Apache License 2.0，见 [LICENSE](LICENSE)。
