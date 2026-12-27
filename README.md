@@ -137,6 +137,30 @@ For the governed server, complete "Run the governed MCP server" above, then chan
 }
 ```
 
+## Run in a container
+
+```bash
+docker build -t hk-regtech-mcp .
+
+docker run -i --rm hk-regtech-mcp                                         # the nine tools over stdio
+docker run --rm --entrypoint python hk-regtech-mcp -m trust_broker demo   # the offline walkthrough
+```
+
+Client configuration for the image:
+
+```json
+{
+  "mcpServers": {
+    "hk-regtech": {
+      "command": "docker",
+      "args": ["run", "-i", "--rm", "hk-regtech-mcp"]
+    }
+  }
+}
+```
+
+The Trust Broker writes its SQLite file to `/data` inside the container; mount a volume there to keep the registry and the audit log between runs. Each version tag builds the image, pushes it to `ghcr.io/serena-ai-architect/hk-regtech-mcp` and publishes `server.json` to the official MCP Registry (see [DECISIONS.md](DECISIONS.md), ADR-012).
+
 ## The tools behind the broker
 
 | Tool | Description | Sends data to |

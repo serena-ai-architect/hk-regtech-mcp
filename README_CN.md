@@ -137,6 +137,30 @@ python -m trust_broker kill compliance-research-agent --actor technology.risk.ma
 }
 ```
 
+## 在容器里运行
+
+```bash
+docker build -t hk-regtech-mcp .
+
+docker run -i --rm hk-regtech-mcp                                         # 九个工具，stdio
+docker run --rm --entrypoint python hk-regtech-mcp -m trust_broker demo   # 离线演示
+```
+
+用镜像时的客户端配置：
+
+```json
+{
+  "mcpServers": {
+    "hk-regtech": {
+      "command": "docker",
+      "args": ["run", "-i", "--rm", "hk-regtech-mcp"]
+    }
+  }
+}
+```
+
+Trust Broker 在容器里把 SQLite 文件写到 `/data`；要在多次运行之间保留登记册和审计日志，就在这里挂一个卷。每个版本 tag 会构建镜像、推到 `ghcr.io/serena-ai-architect/hk-regtech-mcp`，并把 `server.json` 发布到官方 MCP Registry（见 [DECISIONS.md](DECISIONS.md) 的 ADR-012）。
+
 ## Broker 后面的工具
 
 | 工具 | 说明 | 数据发往 |

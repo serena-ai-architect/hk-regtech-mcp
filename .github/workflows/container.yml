@@ -1,0 +1,151 @@
+name: Container image
+
+# Pull requests: build the image and talk to it over MCP. Nothing is published.
+# Version tags (v0.2.1): push the image to GHCR, then publish server.json to the
+# official MCP Registry. See DECISIONS.md, ADR-012.
+
+on:
+  pull_request:
+    paths:
+      - Dockerfile
+      - .dockerignore
+      - pyproject.toml
+      - server.json
+      - main.py
+      - config.py
+      - mcp_server/**
+      - scripts/smoke_mcp.py
+      - .github/workflows/container.yml
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+env:
+  IMAGE: ghcr.io/${{ github.repository }}
+  MCP_PUBLISHER_VERSION: v1.8.1
+
+jobs:
+  build:
+    name: Build and smoke-test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v5
+
+      - name: Set up Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true
+          tags: ${{ env.IMAGE }}:ci
+          provenance: false
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Smoke test over stdio
+        run: |
+          pip install "mcp>=1.6.0,<2"
+          python scripts/smoke_mcp.py docker run -i --rm "$IMAGE:ci"
+
+      - name: Offline demo runs in the image
+        run: docker run --rm --entrypoint python "$IMAGE:ci" -m trust_broker demo | tail -n 5
+
+      - name: Check server.json against the image and the package
+        run: |
+          set -euo pipefail
+          label=$(docker inspect --format '{{ index .Config.Labels "io.modelcontextprotocol.server.name" }}' "$IMAGE:ci")
+          test "$label" = "$(jq -r .name server.json)"
+          test "$(jq -r '.description | length' server.json)" -le 100
+          version=$(grep -m1 '^version' pyproject.toml | cut -d'"' -f2)
+          test "$(jq -r .version server.json)" = "$version"
+          test "$(jq -r '.packages[0].identifier' server.json)" = "$IMAGE:$version"
+
+  publish:
+    name: Publish image and registry entry
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write # push to GHCR
+      id-token: write # OIDC login to the MCP Registry
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v5
+
+      - name: Version from tag
+        id: version
+        run: echo "value=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+
+      - name: Tag must match pyproject.toml
+        run: test "$(grep -m1 '^version' pyproject.toml | cut -d'"' -f2)" = "${{ steps.version.outputs.value }}"
+
+      - name: Set up Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # One platform and no attestations, so the tag points at a plain image
+      # manifest whose labels the MCP Registry can read.
+      - name: Build and push image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          platforms: linux/amd64
+          provenance: false
+          sbom: false
+          tags: |
+            ${{ env.IMAGE }}:${{ steps.version.outputs.value }}
+            ${{ env.IMAGE }}:latest
+          cache-from: type=gha
+
+      - name: Set version in server.json
+        env:
+          VERSION: ${{ steps.version.outputs.value }}
+        run: |
+          jq --arg v "$VERSION" --arg id "$IMAGE:$VERSION" \
+            '.version = $v | .packages[0].identifier = $id' server.json > server.tmp
+          mv server.tmp server.json
+
+      - name: Install cosign
+        uses: sigstore/cosign-installer@6f9f17788090df1f26f669e9d70d6ae9567deba6 # v4.1.2
+
+      - name: Download and verify mcp-publisher
+        run: |
+          set -euo pipefail
+          os="$(uname -s | tr '[:upper:]' '[:lower:]')"
+          arch="$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/')"
+          archive="mcp-publisher_${os}_${arch}.tar.gz"
+          base_url="https://github.com/modelcontextprotocol/registry/releases/download/${MCP_PUBLISHER_VERSION}"
+
+          curl --fail --location --silent --show-error --output "$archive" "$base_url/$archive"
+          curl --fail --location --silent --show-error --output "$archive.sigstore.json" "$base_url/$archive.sigstore.json"
+          cosign verify-blob \
+            --bundle "$archive.sigstore.json" \
+            --certificate-identity "https://github.com/modelcontextprotocol/registry/.github/workflows/release.yml@refs/tags/${MCP_PUBLISHER_VERSION}" \
+            --certificate-oidc-issuer "https://token.actions.githubusercontent.com" \
+            "$archive"
+          tar xzf "$archive" mcp-publisher
+          rm -f "$archive" "$archive.sigstore.json"
+
+      - name: Authenticate to MCP Registry
+        run: ./mcp-publisher login github-oidc
+
+      - name: Publish server to MCP Registry
+        run: ./mcp-publisher publish

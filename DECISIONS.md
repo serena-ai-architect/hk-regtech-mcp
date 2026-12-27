@@ -5,6 +5,36 @@
 
 ---
 
+### ADR-012: Publish to the official MCP Registry as a container image on GHCR
+
+**Date**: 2026-12
+**Status**: Accepted
+
+**Context**
+官方 MCP Registry 只存元数据，要求服务器对应一个公开的包或镜像，并在其中写入服务器名来验证归属。Glama、PulseMCP 等目录以它为上游。本仓库的代码按"克隆后在仓库目录里运行"组织：顶层包名是 `db`、`rag`、`engines`、`mcp_server` 等，入口是根目录的 `main.py` 和 `config.py`。
+
+**Decision**
+1. 以容器镜像发布，托管在 GHCR（`ghcr.io/serena-ai-architect/hk-regtech-mcp`），`server.json` 用 `registryType: oci`。
+2. 归属验证用 Dockerfile 里的 `io.modelcontextprotocol.server.name` 标签，值与 `server.json` 的 `name` 一致。
+3. 发布由版本 tag 触发（如 `v0.2.1`）：GitHub Actions 先推镜像，再用 OIDC 登录 Registry 发布，不需要另存密钥。
+4. PR 上只构建镜像，并用 MCP 客户端实连一次，不发布任何东西。
+5. 首版只发 `linux/amd64`，不带 provenance 和 SBOM 证明，让 tag 指向单一镜像清单。
+
+**Alternatives Considered**
+- 发布到 PyPI: 可以用 `uvx` 一行运行 → Rejected（暂时）：要先把顶层包收进一个命名空间并改所有导入，否则会把 `db`、`rag` 这类通用名字装进使用者的环境；另外需要 PyPI 账号和令牌
+- MCPB 包挂在 GitHub Release: 不需要容器 → Rejected：依赖较重（pandas、yfinance 等），打包体积和平台差异都要另行处理
+- 只进第三方目录，不进官方 Registry: 不用做任何打包 → Rejected：其他目录以官方 Registry 为上游，少了它就只能逐个手工提交
+- 多平台镜像（amd64 + arm64）: Apple 芯片上原生运行 → Deferred：多平台 tag 是镜像索引。先确认 Registry 的归属验证在单一清单上通过，再加 arm64
+
+**Consequences**
+- 走这条路的使用者需要 Docker；不想用容器的人仍按 README 克隆运行
+- 镜像装的是全部运行依赖（不含 `[ml]`），体积较大
+- Trust Broker 的 SQLite 文件在容器里默认写到 `/data`（`TRUST_BROKER_DB`），要保留就得挂卷
+- 首次发布后要确认 GHCR 上的镜像是公开的，否则 Registry 读不到标签
+- arm64 机器靠模拟运行 amd64 镜像，启动较慢
+
+---
+
 ### ADR-011: Technical signals report what could not be calculated, and MACD is measured against price
 
 **Date**: 2026-12
