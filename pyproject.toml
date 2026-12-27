@@ -2,7 +2,22 @@
 name = "hk-regtech-mcp"
 version = "0.2.1"
 description = "HK RegTech MCP Server with an Agent Registry and Trust Broker — governed tool access for AI agents in Hong Kong financial services"
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
 requires-python = ">=3.12"
+authors = [{ name = "Serena Wang" }]
+keywords = [
+    "mcp",
+    "model-context-protocol",
+    "ai-governance",
+    "agentic-ai",
+    "agent-registry",
+    "regtech",
+    "hong-kong",
+    "hkma",
+    "compliance",
+]
 dependencies = [
     # FastAPI
     "fastapi>=0.115.0",
@@ -47,6 +62,11 @@ dev = [
     "pytest-asyncio>=0.24.0",
     "ruff>=0.8.0",
 ]
+
+[project.urls]
+Repository = "https://github.com/serena-ai-architect/hk-regtech-mcp"
+Documentation = "https://github.com/serena-ai-architect/hk-regtech-mcp/blob/main/docs/trust-broker.md"
+Changelog = "https://github.com/serena-ai-architect/hk-regtech-mcp/blob/main/CHANGELOG.md"
 
 [tool.setuptools.packages.find]
 include = ["db*", "mcp_server*", "rag*", "engines*", "ingestion*", "streaming*", "observability*", "trust_broker*"]

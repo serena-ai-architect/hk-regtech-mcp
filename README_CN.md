@@ -96,7 +96,7 @@ export TRUST_BROKER_AGENT_TOKEN=$(python -m trust_broker token $A analyst.chan -
 python main.py mcp-governed
 ```
 
-任何 MCP 客户端都可以连接这条命令。agent 看到的仍是同样的九个工具、同样的参数；每次调用返回 broker 的结果：`executed`、`denied`、`pending_approval` 或 `error`。
+任何 MCP 客户端都可以连接这条命令。agent 看到的仍是同样的九个工具、同样的参数，另加一个 `resume_approved_action`，用来执行曾被挂起、现已获批的调用；每次调用返回 broker 的结果：`executed`、`denied`、`pending_approval` 或 `error`。
 
 随时可以在另一个终端停掉这个 agent：
 
@@ -105,6 +105,61 @@ python -m trust_broker kill compliance-research-agent --actor technology.risk.ma
 ```
 
 人这一侧的操作也有 REST 接口，位于 `/api/v1/governance`（登记册、审批、kill switch、监控、审计）。用 `uvicorn main:app` 启动，并设置 `TRUST_BROKER_ADMIN_KEY`。
+
+## 接入 MCP 客户端
+
+先完成"两分钟看效果"里的安装步骤，再把服务加进客户端的 MCP 配置。Claude Desktop、Claude Code、Cursor 用下面这种写法；其他客户端用同样的命令和参数。路径换成你克隆仓库的位置。
+
+```json
+{
+  "mcpServers": {
+    "hk-regtech": {
+      "command": "uv",
+      "args": ["--directory", "/absolute/path/to/hk-regtech-mcp", "run", "python", "main.py", "mcp"]
+    }
+  }
+}
+```
+
+这样启动的是不经治理层的九个工具。三个香港合规工具不需要密钥，也不需要数据库。第一次可以这样试：调用 `check_hk_compliance`，`ticker` 填 `0005.HK`，`activity_type` 填 `ai_deployment`。
+
+受治理的服务：先走完上面"运行受治理的 MCP 服务"，再把最后一个参数换掉，并传入 agent 凭证：
+
+```json
+{
+  "mcpServers": {
+    "hk-regtech-governed": {
+      "command": "uv",
+      "args": ["--directory", "/absolute/path/to/hk-regtech-mcp", "run", "python", "main.py", "mcp-governed"],
+      "env": { "TRUST_BROKER_AGENT_TOKEN": "<python -m trust_broker token ... 的输出>" }
+    }
+  }
+}
+```
+
+## 在容器里运行
+
+```bash
+docker build -t hk-regtech-mcp .
+
+docker run -i --rm hk-regtech-mcp                                         # 九个工具，stdio
+docker run --rm --entrypoint python hk-regtech-mcp -m trust_broker demo   # 离线演示
+```
+
+用镜像时的客户端配置：
+
+```json
+{
+  "mcpServers": {
+    "hk-regtech": {
+      "command": "docker",
+      "args": ["run", "-i", "--rm", "hk-regtech-mcp"]
+    }
+  }
+}
+```
+
+Trust Broker 在容器里把 SQLite 文件写到 `/data`；要在多次运行之间保留登记册和审计日志，就在这里挂一个卷。每个版本 tag 会构建镜像、推到 `ghcr.io/serena-ai-architect/hk-regtech-mcp`，并把 `server.json` 发布到官方 MCP Registry（见 [DECISIONS.md](DECISIONS.md) 的 ADR-012）。
 
 ## Broker 后面的工具
 
@@ -135,3 +190,7 @@ Python 3.12、FastAPI、MCP Python SDK（v1）、Pydantic；Trust Broker 使用 
 1. **[AdWing](https://github.com/serenahappyhacking/AdWing.ai)**：广告文案生成（TypeScript、LangGraph.js）
 2. **[Agentic Analyst](https://github.com/serenahappyhacking/agentic-analyst)**：多 agent 投资分析（TypeScript、LangGraph.js），这些工具的第一个使用方
 3. **hk-regtech-mcp**：受治理的工具层（Python、FastAPI、MCP），即本仓库
+
+## 许可证
+
+Apache License 2.0，见 [LICENSE](LICENSE)。

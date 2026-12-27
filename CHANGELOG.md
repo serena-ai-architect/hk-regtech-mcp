@@ -6,6 +6,51 @@
 
 ---
 
+### 2026-12-27 Session via Claude（容器镜像与官方 Registry）
+
+**Summary**: 加容器镜像、`server.json` 和发布流程，为进官方 MCP Registry 做准备（ADR-012）
+
+**Changes**:
+- 新增 `Dockerfile`、`.dockerignore`：`python:3.12-slim`，只装运行依赖，非 root 用户，默认命令 `python main.py mcp`；Trust Broker 的数据库默认写到 `/data`
+- 新增 `server.json`：官方 Registry 的元数据，服务器名 `io.github.serena-ai-architect/hk-regtech-mcp`，包类型 `oci`
+- 新增 `.github/workflows/container.yml`：PR 上构建镜像并实连；版本 tag 上推镜像到 GHCR，再用 OIDC 发布到 Registry
+- 新增 `scripts/smoke_mcp.py`：用 MCP 客户端连上给定命令启动的服务，检查九个工具和一次 `check_hk_compliance` 调用
+- `README.md`、`README_CN.md`：新增"在容器里运行"一节
+- `DECISIONS.md`：ADR-012
+
+**Why**: 官方 Registry 是其他目录的上游，进去需要一个公开的包或镜像。镜像这条路不用重组代码，也不用新账号
+
+**Test status**: 本次环境没有容器运行时，镜像没有在本地构建。本地验证的是等价步骤：干净导出的源码加只装依赖的环境，`scripts/smoke_mcp.py` 通过（9 个工具，`check_hk_compliance` 返回 19 条里的 6 条），离线演示跑通，`TRUST_BROKER_DB` 环境变量生效。镜像构建本身由 PR 上的 CI 验证。**发布这一段（推 GHCR、发布到 Registry）要到第一次打 tag 才会真正运行**
+
+**Next TODO**:
+- [ ] 合并后打 tag `v0.2.1` 触发首次发布，看 Actions 里两个 job 是否都通过
+- [ ] 首次发布后到 GHCR 确认镜像是公开的；如果是私有的，改成公开后重跑 publish job
+- [ ] 发布成功后在 README 的容器一节补上 `ghcr.io` 的拉取命令，再考虑加 arm64
+
+---
+
+### 2026-12-27 Session via Claude
+
+**Summary**: 分发准备：加 Apache-2.0 许可证，补 MCP 客户端配置示例、`glama.json`、包元数据；README 把受治理服务的工具数写准确
+
+**Changes**:
+- 新增 `LICENSE`（Apache License 2.0 标准文本）；`pyproject.toml` 加 `license`、`license-files`；两份 README 末尾加许可证一节
+- `README.md`、`README_CN.md`：新增"接入 MCP 客户端"一节，给出不经治理层和受治理两种配置（`uv --directory … run python main.py mcp` / `mcp-governed`）；受治理服务的描述补上第十个工具 `resume_approved_action`
+- 新增 `glama.json`：在 Glama 目录认领维护者身份用
+- `pyproject.toml`：补 `readme`、`authors`、`keywords`、`[project.urls]`
+
+**Why**: 仓库此前没有许可证、没有 topics，没有被任何 MCP 目录收录，访客也找不到客户端配置。这些是收录和首次试用的前置条件。本次不改任何运行逻辑
+
+**Test status**: 152 个测试中 147 个通过，40/40 场景通过（5 个失败的测试需要访问 Yahoo Finance / SEC EDGAR，本次环境访问不了）。两段客户端配置都用 MCP 客户端实连过：不经治理层列出 9 个工具，`check_hk_compliance` 可调用；受治理列出 10 个工具，调用返回 `executed`
+
+**Next TODO**:
+- [ ] 在 GitHub 上设置 topics 和 About 描述（About 仍是旧定位）
+- [ ] 提交目录：Glama、LobeHub、mcp.so、MCP Market
+- [ ] `check_hk_compliance` 对不认识的 `activity_type`（例如 `banking`）返回空列表且无提示
+- [ ] MCP 握手时自报的版本是 SDK 的版本号，不是项目版本
+
+---
+
 ### 2026-12-25 Session via Claude
 
 **Summary**: v0.2.1：修复 `get_technical_signals`，更正金管局讨论文件的映射和三条规则引用
