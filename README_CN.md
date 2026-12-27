@@ -96,7 +96,7 @@ export TRUST_BROKER_AGENT_TOKEN=$(python -m trust_broker token $A analyst.chan -
 python main.py mcp-governed
 ```
 
-任何 MCP 客户端都可以连接这条命令。agent 看到的仍是同样的九个工具、同样的参数；每次调用返回 broker 的结果：`executed`、`denied`、`pending_approval` 或 `error`。
+任何 MCP 客户端都可以连接这条命令。agent 看到的仍是同样的九个工具、同样的参数，另加一个 `resume_approved_action`，用来执行曾被挂起、现已获批的调用；每次调用返回 broker 的结果：`executed`、`denied`、`pending_approval` 或 `error`。
 
 随时可以在另一个终端停掉这个 agent：
 
@@ -105,6 +105,37 @@ python -m trust_broker kill compliance-research-agent --actor technology.risk.ma
 ```
 
 人这一侧的操作也有 REST 接口，位于 `/api/v1/governance`（登记册、审批、kill switch、监控、审计）。用 `uvicorn main:app` 启动，并设置 `TRUST_BROKER_ADMIN_KEY`。
+
+## 接入 MCP 客户端
+
+先完成"两分钟看效果"里的安装步骤，再把服务加进客户端的 MCP 配置。Claude Desktop、Claude Code、Cursor 用下面这种写法；其他客户端用同样的命令和参数。路径换成你克隆仓库的位置。
+
+```json
+{
+  "mcpServers": {
+    "hk-regtech": {
+      "command": "uv",
+      "args": ["--directory", "/absolute/path/to/hk-regtech-mcp", "run", "python", "main.py", "mcp"]
+    }
+  }
+}
+```
+
+这样启动的是不经治理层的九个工具。三个香港合规工具不需要密钥，也不需要数据库。第一次可以这样试：调用 `check_hk_compliance`，`ticker` 填 `0005.HK`，`activity_type` 填 `ai_deployment`。
+
+受治理的服务：先走完上面"运行受治理的 MCP 服务"，再把最后一个参数换掉，并传入 agent 凭证：
+
+```json
+{
+  "mcpServers": {
+    "hk-regtech-governed": {
+      "command": "uv",
+      "args": ["--directory", "/absolute/path/to/hk-regtech-mcp", "run", "python", "main.py", "mcp-governed"],
+      "env": { "TRUST_BROKER_AGENT_TOKEN": "<python -m trust_broker token ... 的输出>" }
+    }
+  }
+}
+```
 
 ## Broker 后面的工具
 
