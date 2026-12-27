@@ -6,6 +6,29 @@
 
 ---
 
+### 2026-12-27 Session via Claude
+
+**Summary**: 分发准备：加 Apache-2.0 许可证，补 MCP 客户端配置示例、`glama.json`、包元数据；README 把受治理服务的工具数写准确
+
+**Changes**:
+- 新增 `LICENSE`（Apache License 2.0 标准文本）；`pyproject.toml` 加 `license`、`license-files`；两份 README 末尾加许可证一节
+- `README.md`、`README_CN.md`：新增"接入 MCP 客户端"一节，给出不经治理层和受治理两种配置（`uv --directory … run python main.py mcp` / `mcp-governed`）；受治理服务的描述补上第十个工具 `resume_approved_action`
+- 新增 `glama.json`：在 Glama 目录认领维护者身份用
+- `pyproject.toml`：补 `readme`、`authors`、`keywords`、`[project.urls]`
+
+**Why**: 仓库此前没有许可证、没有 topics，没有被任何 MCP 目录收录，访客也找不到客户端配置。这些是收录和首次试用的前置条件。本次不改任何运行逻辑
+
+**Test status**: 152 个测试中 147 个通过，40/40 场景通过（5 个失败的测试需要访问 Yahoo Finance / SEC EDGAR，本次环境访问不了）。两段客户端配置都用 MCP 客户端实连过：不经治理层列出 9 个工具，`check_hk_compliance` 可调用；受治理列出 10 个工具，调用返回 `executed`
+
+**Next TODO**:
+- [ ] 在 GitHub 上设置 topics 和 About 描述（About 仍是旧定位）
+- [ ] 提交目录：Glama、LobeHub、mcp.so、MCP Market
+- [ ] 进官方 MCP Registry 需要一个公开的包或镜像：PyPI（要先处理 `db`、`rag` 这类顶层包名）或 GHCR 镜像（要 Dockerfile 和发布流程）。二选一，并记入 `DECISIONS.md`
+- [ ] `check_hk_compliance` 对不认识的 `activity_type`（例如 `banking`）返回空列表且无提示
+- [ ] MCP 握手时自报的版本是 SDK 的版本号，不是项目版本
+
+---
+
 ### 2026-12-25 Session via Claude
 
 **Summary**: v0.2.1：修复 `get_technical_signals`，更正金管局讨论文件的映射和三条规则引用

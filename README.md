@@ -96,7 +96,7 @@ export TRUST_BROKER_AGENT_TOKEN=$(python -m trust_broker token $A analyst.chan -
 python main.py mcp-governed
 ```
 
-Point any MCP client at that command. The agent sees the same nine tools with the same parameters. Each call returns a broker result: `executed`, `denied`, `pending_approval` or `error`.
+Point any MCP client at that command. The agent sees the same nine tools with the same parameters, plus `resume_approved_action` for a call that was held and has since been approved. Each call returns a broker result: `executed`, `denied`, `pending_approval` or `error`.
 
 Stop the agent from another terminal at any time:
 
@@ -105,6 +105,37 @@ python -m trust_broker kill compliance-research-agent --actor technology.risk.ma
 ```
 
 The human side is also available over REST under `/api/v1/governance` (registry, approvals, kill switch, monitoring, audit). Start it with `uvicorn main:app` and set `TRUST_BROKER_ADMIN_KEY`.
+
+## Connect an MCP client
+
+Do the install steps under "See it in two minutes" first. Then add the server to the client's MCP configuration. Claude Desktop, Claude Code and Cursor take this shape; other clients take the same command and arguments. Replace the path with where you cloned the repository.
+
+```json
+{
+  "mcpServers": {
+    "hk-regtech": {
+      "command": "uv",
+      "args": ["--directory", "/absolute/path/to/hk-regtech-mcp", "run", "python", "main.py", "mcp"]
+    }
+  }
+}
+```
+
+This starts the nine tools without governance. The three Hong Kong compliance tools answer with no keys and no database. A first call to try: `check_hk_compliance` with `ticker` `0005.HK` and `activity_type` `ai_deployment`.
+
+For the governed server, complete "Run the governed MCP server" above, then change the last argument and pass the agent token:
+
+```json
+{
+  "mcpServers": {
+    "hk-regtech-governed": {
+      "command": "uv",
+      "args": ["--directory", "/absolute/path/to/hk-regtech-mcp", "run", "python", "main.py", "mcp-governed"],
+      "env": { "TRUST_BROKER_AGENT_TOKEN": "<output of: python -m trust_broker token ...>" }
+    }
+  }
+}
+```
 
 ## The tools behind the broker
 
@@ -164,3 +195,7 @@ Python 3.12, FastAPI, the MCP Python SDK (v1), Pydantic, SQLite for the Trust Br
 1. **[AdWing](https://github.com/serenahappyhacking/AdWing.ai)**: ad copy generation (TypeScript, LangGraph.js)
 2. **[Agentic Analyst](https://github.com/serenahappyhacking/agentic-analyst)**: multi-agent investment analysis (TypeScript, LangGraph.js), the first consumer of these tools
 3. **hk-regtech-mcp**: governed tool layer (Python, FastAPI, MCP). This repository.
+
+## License
+
+Apache License 2.0. See [LICENSE](LICENSE).
